@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>质控统计计算器 | 笔记IVD所有</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            max-width: 500px;
+            margin: 30px auto;
+            padding: 20px;
+            background: #f8f9fa;
+            color: #212529;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            color: #000;
+            margin-bottom: 4px;
+        }
+        
+        .header .subtitle {
+            font-size: 12px;
+            color: #868e96;
+            letter-spacing: 1px;
+        }
+        
+        .card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            margin-bottom: 16px;
+        }
+        
+        .card label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #495057;
+            margin-bottom: 8px;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 12px;
+            font-size: 16px;
+            border: 1.5px solid #dee2e6;
+            border-radius: 8px;
+            resize: vertical;
+            font-family: inherit;
+            transition: border-color 0.15s ease;
+        }
+        
+        textarea:focus {
+            outline: none;
+            border-color: #000;
+        }
+        
+        button {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            background: #000;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: background 0.15s ease;
+        }
+        
+        button:active {
+            background: #333;
+        }
+        
+        .result-card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+        
+        .result-card h3 {
+            font-size: 14px;
+            font-weight: 500;
+            color: #868e96;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            padding: 12px 0;
+            border-bottom: 1px solid #f1f3f5;
+        }
+        
+        .result-item:last-child {
+            border-bottom: none;
+        }
+        
+        .result-label {
+            font-size: 15px;
+            color: #495057;
+        }
+        
+        .result-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #000;
+        }
+        
+        .error-message {
+            background: #fff5f5;
+            color: #c92a2a;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-top: 12px;
+            border: 1px solid #ffc9c9;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 11px;
+            color: #adb5bd;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>靶值 计算（仅练习用）</h1>
+        <p class="subtitle">张工爱修IVD进阶笔记</p>
+    </div>
+    
+    <div class="card">
+        <label for="dataInput">输入数据（用逗号或空格隔开）</label>
+        <textarea id="dataInput" placeholder="例：6.5, 6.4, 6.6, 6.5, 6.3"></textarea>
+        <button onclick="calculate()">开始计算</button>
+    </div>
+    
+    <div id="errorContainer" style="display:none;">
+        <div class="error-message" id="errorText"></div>
+    </div>
+    
+    <div id="resultContainer" style="display:none;">
+        <div class="result-card">
+            <h3>计算结果</h3>
+            <div class="result-item">
+                <span class="result-label">均值 (Mean)</span>
+                <span class="result-value" id="meanValue"></span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">标准差 (SD)</span>
+                <span class="result-value" id="sdValue"></span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">变异系数 (CV%)</span>
+                <span class="result-value" id="cvValue"></span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="footer">仅供学习参考，数据不会保存到服务器</div>
+
+    <script>
+        function calculate() {
+            var inputElement = document.getElementById('dataInput');
+            var data = inputElement.value.trim();
+            
+            var errorContainer = document.getElementById('errorContainer');
+            var resultContainer = document.getElementById('resultContainer');
+            
+            if (!data) {
+                showError('请先输入数据');
+                return;
+            }
+            
+            fetch('/calculate', {
+                method: 'POST',
+                body: JSON.stringify({data: data}),
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.error) {
+                    showError(data.error);
+                } else {
+                    errorContainer.style.display = 'none';
+                    resultContainer.style.display = 'block';
+                    document.getElementById('meanValue').innerText = Number(data.mean).toFixed(1);
+                    document.getElementById('sdValue').innerText = Number(data.sd).toFixed(1);
+                    document.getElementById('cvValue').innerText = Number(data.cv).toFixed(1) + '%';
+                }
+            })
+            .catch(function() {
+                showError('格式不对，请用空格或逗号隔开');
+            });
+        }
+        
+        function showError(msg) {
+            var errorContainer = document.getElementById('errorContainer');
+            var resultContainer = document.getElementById('resultContainer');
+            var errorText = document.getElementById('errorText');
+            
+            errorText.innerText = msg;
+            errorContainer.style.display = 'block';
+            resultContainer.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
